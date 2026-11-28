@@ -7,7 +7,5 @@
   color: var(--fg);
 }
 .steam-link svg {
-  width: 13px;
-  height: 13px;
   fill: currentColor;
 }

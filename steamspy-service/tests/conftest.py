@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from src.services import http, stats, steamspy_client
+from src.services import http, stats
 
 _RealAsyncClient = httpx.AsyncClient
 
@@ -21,10 +21,8 @@ def no_network(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def no_pacing_no_cache(monkeypatch):
-    """Tests neither wait for SteamSPY's 1 req/s pacing nor share in-memory caches."""
-    monkeypatch.setattr(steamspy_client, "MIN_INTERVAL", 0.0)
-    monkeypatch.setattr(steamspy_client, "_next_slot", 0.0)
+def no_shared_cache(monkeypatch):
+    """Tests do not share in-memory caches."""
     monkeypatch.setattr(stats, "_top_games", None)
     monkeypatch.setattr(stats, "_no_data", {})
 

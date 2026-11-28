@@ -103,6 +103,19 @@ button {
   color: var(--fg-faint);
 }
 
+/* A whole list row that opens a page (e.g. a game in a list of games). */
+.row-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.row-link:hover,
+.row-link:focus-visible {
+  background: var(--line);
+  outline: none;
+}
+
 .blink {
   animation: blink 1s steps(1) infinite;
 }

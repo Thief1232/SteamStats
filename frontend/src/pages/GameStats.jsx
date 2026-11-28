@@ -71,13 +71,16 @@ ${result === 'not_found' ? 'SteamSPY has no data for this game.' : 'Could not lo
     <div className="dash">
       <div className="dash-identity">
         <div>
-          <div className="dash-identity-name">{game.name}</div>
-          <div className="dim" style={{ fontSize: 12 }}>
-            app_id {game.app_id}{' '}
+          <div className="dash-identity-name">
+            {game.name}{' '}
             <SteamLink
               href={`https://store.steampowered.com/app/${game.app_id}`}
               label="Steam store page"
+              size={18}
             />
+          </div>
+          <div className="dim" style={{ fontSize: 12 }}>
+            app_id {game.app_id}
           </div>
         </div>
       </div>

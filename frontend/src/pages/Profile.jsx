@@ -79,21 +79,24 @@ export default function Profile() {
 
   // SteamSPY data is shared by all players — load it for the 12 most played games,
   // not the whole library, to avoid piling up requests to steamspy-service.
-  const topAppIds = useMemo(() => {
-    if (!library || typeof library !== 'object') return [];
+  // Joined into a string so that a new library object with the same top games (after
+  // loading achievements) does not ask steamspy-service for all of them again.
+  const topKey = useMemo(() => {
+    if (!library || typeof library !== 'object') return '';
     return [...library.games]
       .sort((a, b) => b.playtime_minutes - a.playtime_minutes)
       .slice(0, 12)
-      .map((g) => g.app_id);
+      .map((g) => g.app_id)
+      .join(',');
   }, [library]);
+  const topAppIds = useMemo(() => (topKey ? topKey.split(',').map(Number) : []), [topKey]);
   const gameStatsLoading = topAppIds.some((id) => !(id in gameStats));
 
   useEffect(() => {
     let cancelled = false;
     const store = (id, value) => !cancelled && setGameStats((prev) => ({ ...prev, [id]: value }));
 
-    // steamspy-service asks SteamSPY at most once a second, so a cold cache takes a
-    // while: show each game as soon as it arrives instead of waiting for all of them.
+    // Show each game as soon as it arrives instead of waiting for the slowest one.
     topAppIds.forEach((id) => {
       getGameStats(id)
         .then((s) => store(id, s || null))
@@ -164,17 +167,19 @@ export default function Profile() {
     return { totalHours, topGames, maxMinutes, achievementGames, distribution, maxBucket, neverPlayed, recent, mostPlayed };
   }, [library]);
 
+  // Share of positive Steam reviews for the most played games, best rated first.
   const communityGames = useMemo(() => {
     if (!stats) return [];
-    const withStats = stats.topGames
-      .map((g) => ({ game: g, spy: gameStats[g.app_id] }))
-      // SteamSPY returns a valid record with zeroed stats for games it has not indexed
-      // yet (usually fresh releases) — that means "no data", not "0 online".
-      .filter((x) => x.spy && (x.spy.ccu > 0 || x.spy.positive > 0 || x.spy.negative > 0));
-    const maxCcu = Math.max(...withStats.map((x) => x.spy.ccu), 1);
-    return withStats
-      .map((x) => ({ ...x, ratio: x.spy.ccu / maxCcu }))
-      .sort((a, b) => b.spy.ccu - a.spy.ccu);
+    return stats.topGames
+      .map((g) => {
+        const spy = gameStats[g.app_id];
+        const reviews = spy ? spy.positive + spy.negative : 0;
+        // SteamSPY returns zeroed stats for games it has not indexed yet (usually fresh
+        // releases): no reviews means "no data", not a 0% rating.
+        return reviews > 0 ? { game: g, rating: (spy.positive / reviews) * 100 } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.rating - a.rating);
   }, [stats, gameStats]);
 
   if (user === undefined) {
@@ -286,22 +291,16 @@ ${user === 'not_found' ? 'Profile not found.' : 'Could not load the data. Please
               title="C:\STEAMSTATS\COMMUNITY.LOG"
               right={
                 <span>
-                  STEAMSPY · {communityGames.length} GAMES{gameStatsLoading && ' · LOADING'}
+                  {communityGames.length} GAMES{gameStatsLoading && ' · LOADING'}
                 </span>
               }
             >
               <div className="list">
-                {communityGames.map(({ game, spy, ratio }) => {
-                  const rating = spy.positive + spy.negative > 0 ? (spy.positive / (spy.positive + spy.negative)) * 100 : null;
-                  return (
-                    <MeterRow
-                      key={game.app_id}
-                      name={game.name}
-                      ratio={ratio}
-                      value={`${fmtInt(spy.ccu)} online${rating !== null ? ` · ${fmtPct(rating)}%` : ''}`}
-                    />
-                  );
-                })}
+                {communityGames.map(({ game, rating }) => (
+                  <Link key={game.app_id} className="row-link" to={`/games/${game.app_id}`}>
+                    <MeterRow name={game.name} ratio={rating / 100} value={`${fmtPct(rating)}% positive`} />
+                  </Link>
+                ))}
               </div>
             </TerminalWindow>
           )}
