@@ -61,11 +61,10 @@ export async function getAchievementsProgress(steamId) {
   return request(`/api/users/${encodeURIComponent(steamId)}/library/achievements/progress`);
 }
 
-// app_id -> SteamSPY-style stats (online count, owners, review ratio) from the
-// separate steamspy-service, routed by Caddy at /api/games/{app_id}.
-// Returns null both when the backend isn't wired up (fixture mode) and when
-// SteamSPY simply has no data for that game (404) — the caller treats both the same.
-export async function getGameStats(appId) {
+// A game's page data from games-service (routed by Caddy at /api/games/...): store info,
+// reviews and players online from Steam, owners and playtime from SteamSPY.
+// Returns null both in fixture mode and when the game is unknown (404).
+export async function getGame(appId) {
   if (USE_FIXTURES) return null;
   try {
     return await request(`/api/games/${encodeURIComponent(appId)}`);
@@ -75,14 +74,19 @@ export async function getGameStats(appId) {
   }
 }
 
-// Global top-100-by-online-in-2-weeks list from steamspy-service, not tied to any profile.
+// The game's price in each currency of the table, with the price in U.S. dollars.
+export async function getGamePrices(appId) {
+  if (USE_FIXTURES) return [];
+  return request(`/api/games/${encodeURIComponent(appId)}/prices`);
+}
+
+// Steam's top 100 games by players online right now, not tied to any profile.
 export async function getTopGames() {
   if (USE_FIXTURES) return [];
   return request('/api/games/top');
 }
 
-// Resolves a free-text game name to app_id candidates (Steam's own store search,
-// not SteamSPY — SteamSPY has no search-by-name endpoint of its own).
+// Resolves a free-text game name to app_id candidates (Steam's store search).
 export async function searchGames(term) {
   if (USE_FIXTURES) return [];
   return request(`/api/games/search?q=${encodeURIComponent(term)}`);

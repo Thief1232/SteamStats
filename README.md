@@ -5,8 +5,8 @@
 A web app for browsing Steam profile statistics: games, playtime and
 achievements — by SteamID64 or vanity name, no sign-in required (signing in
 through Steam is needed only to load achievements, which costs Steam API calls). It also has
-a global top of games by online players and per-game stats lookup (SteamSPY),
-independent of any profile.
+a top of games by players online right now (Steam's own chart) and a page per game
+(store info, reviews, players online, prices in 20 currencies), independent of any profile.
 
 **Live:** https://steam.thief.beer
 
@@ -14,8 +14,10 @@ independent of any profile.
 
 - **`backend/`** — FastAPI + PostgreSQL. Profiles and libraries from the Steam
   Web API cached in the DB, sign-in via Steam OpenID.
-- **`steamspy-service/`** — standalone service with its own DB on top of the
-  SteamSPY API: online players, owners, review ratio.
+- **`games-service/`** — standalone service with its own DB for game data: the
+  top by current players (Steam's charts), store info, reviews, players online and
+  regional prices (Steam store, no API key needed), owners estimate and playtime
+  (SteamSPY), prices converted to USD with daily rates from ExchangeRate-API.
 - **`frontend/`** — React + Vite.
 - **`caddy/`** — reverse proxy that serves everything under a single address
   (on the server, Dokploy's Traefik sits in front of it and handles HTTPS).
@@ -65,6 +67,9 @@ Steam allows about 100k Web API calls a day per key, and its CDN blocks an IP th
 sends bursts. The backend paces its calls (`backend/src/services/steam_client.py`),
 pauses for a few minutes when Steam throttles it, and serves cached data meanwhile.
 Achievements are fetched only for games played since they were last checked.
+games-service uses only keyless endpoints, paced at 5 calls a second
+(`games-service/src/services/steam_store.py`); store info and prices are kept for a
+day, so a game's price table costs 20 calls at most once a day.
 
 ## Logs
 

@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [backend, steamspy-service]
+        service: [backend, games-service]
     defaults:
       run:
         working-directory: ${{ matrix.service }}

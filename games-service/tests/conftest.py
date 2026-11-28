@@ -1,7 +1,16 @@
 import httpx
 import pytest
 
-from src.services import http, stats, steamspy_client
+from src.services import (
+    exchange_rates,
+    games,
+    http,
+    single_flight,
+    stats,
+    steam_charts,
+    steam_store,
+    steamspy_client,
+)
 
 _RealAsyncClient = httpx.AsyncClient
 
@@ -22,11 +31,19 @@ def no_network(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def no_pacing_no_cache(monkeypatch):
-    """Tests neither wait for SteamSPY's 1 req/s pacing nor share in-memory caches."""
+    """Tests neither wait for the Steam / SteamSPY pacing nor share in-memory caches."""
     monkeypatch.setattr(steamspy_client, "MIN_INTERVAL", 0.0)
     monkeypatch.setattr(steamspy_client, "_next_slot", 0.0)
-    monkeypatch.setattr(stats, "_top_games", None)
+    monkeypatch.setattr(steam_store, "steam_pacer", http.Pacer(0.0))
+    monkeypatch.setattr(steam_store, "prices_pacer", http.Pacer(0.0))
+    monkeypatch.setattr(steam_charts, "_top_games", None)
     monkeypatch.setattr(stats, "_no_data", {})
+    monkeypatch.setattr(games, "_players", {})
+    monkeypatch.setattr(games, "_no_store_page", {})
+    monkeypatch.setattr(games, "_prices_failed", {})
+    monkeypatch.setattr(exchange_rates, "_rates", None)
+    monkeypatch.setattr(exchange_rates, "_failed_at", None)
+    monkeypatch.setattr(single_flight, "_inflight", {})
 
 
 @pytest.fixture

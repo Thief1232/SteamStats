@@ -1,0 +1,64 @@
+/* Long values (developers, genres) wrap instead of running out of the window. */
+.game-summary .dotrow-value {
+  white-space: normal;
+  text-align: right;
+}
+.game-summary .dotrow-leader {
+  min-width: 12px;
+}
+
+.review-label {
+  margin-bottom: 8px;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+}
+
+.price-table {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: 24px;
+  font-size: 13.5px;
+}
+
+/* Each row spreads its cells over the table's columns and still hovers as one line. */
+.price-row {
+  display: contents;
+}
+.price-row > span {
+  padding: 4px 0;
+}
+.price-row:hover > span {
+  background: rgba(231, 229, 222, 0.05);
+}
+
+.price-head {
+  padding-bottom: 6px;
+  color: var(--fg-dim);
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  border-bottom: 1px dotted var(--fg-faint);
+  margin-bottom: 4px;
+}
+
+.price-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.price-currency {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.price-discount {
+  color: var(--ok);
+}
+
+.price-note {
+  margin-top: 12px;
+  font-size: 12px;
+}
+.price-note a {
+  color: inherit;
+}

@@ -30,7 +30,7 @@ async def upstream_unavailable(request: Request, exc: http.UpstreamError):
     log.warning("503 for %s %s: %s", request.method, request.url.path, exc)
     return JSONResponse(
         status_code=503,
-        content={"detail": "SteamSPY is not responding, try again later"},
+        content={"detail": "Steam is not responding, try again later"},
         headers={"Retry-After": "60"},
     )
 

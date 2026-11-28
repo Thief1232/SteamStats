@@ -21,11 +21,11 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
 
-  steamspy_service:
+  games_service:
     command: ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8081", "--reload"]
     volumes:
       - type: bind
-        source: ./steamspy-service
+        source: ./games-service
         target: /app
         bind:
           create_host_path: false
@@ -49,5 +49,9 @@ services:
   caddy:
     environment:
       FRONTEND_UPSTREAM: frontend:5173
+    # Over the Caddyfile baked into the image: edits are visible after a Caddy reload,
+    # no rebuild needed.
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
     ports:
       - "8000:80"

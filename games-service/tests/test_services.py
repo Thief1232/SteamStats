@@ -1,10 +1,11 @@
 import asyncio
+import json
 from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
 
-from src.services import stats, steam_search, steamspy_client
+from src.services import stats, steam_charts, steam_search, steam_store, steamspy_client
 from src.services.http import UpstreamError
 from src.services.cache import TTL, is_stale
 from src.services.stats import parse_owners
@@ -53,41 +54,83 @@ def test_fetch_all_stats_unknown_app_returns_none(mock_http):
     assert run(steamspy_client.fetch_all_stats(999999999)) is None
 
 
-def test_fetch_top_games_returns_list(mock_http):
-    payload = {
-        "730": {"appid": 730, "name": "Counter-Strike 2"},
-        "570": {"appid": 570, "name": "Dota 2"},
-    }
-    mock_http(lambda r: httpx.Response(200, json=payload))
-
-    games = run(steamspy_client.fetch_top_games())
-
-    assert [g["appid"] for g in games] == [730, 570]
+def _review(percent, count=1000):
+    return {"summary_filtered": {"review_count": count, "percent_positive": percent}}
 
 
-def test_fetch_top_games_raises_on_http_error(mock_http):
+CHART = [
+    {"rank": 1, "appid": 730, "concurrent_in_game": 1_153_388, "peak_in_game": 1_281_718},
+    {"rank": 2, "appid": 570, "concurrent_in_game": 853_696, "peak_in_game": 865_927},
+    {"rank": 3, "appid": 999, "concurrent_in_game": 5_000, "peak_in_game": 6_000},
+    {"rank": 4, "appid": 4262460, "concurrent_in_game": 416_870, "peak_in_game": 500_000},
+]
+STORE_ITEMS = [
+    # The store answers in its own order, not the chart's.
+    {"id": 570, "appid": 570, "name": "Dota 2", "reviews": _review(82)},
+    {"id": 730, "appid": 730, "name": "Counter-Strike 2", "reviews": _review(85)},
+    # No store page: how Steam really answers it (seen live), no name and appid 0.
+    {"item_type": 0, "id": 999, "success": 15, "visible": False, "name": "", "appid": 0},
+    {"id": 4262460, "appid": 4262460, "name": "ROB RUN", "reviews": _review(0, count=0)},
+]
+
+
+def chart_handler(chart=CHART, items=STORE_ITEMS):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/GetGamesByConcurrentPlayers/v1/"):
+            return httpx.Response(200, json={"response": {"last_update": 1, "ranks": chart}})
+        if request.url.path.endswith("/GetItems/v1/"):
+            return httpx.Response(200, json={"response": {"store_items": items}})
+        return httpx.Response(404)
+
+    return handler
+
+
+def test_top_games_come_from_steam_chart_in_rank_order(mock_http):
+    requests = mock_http(chart_handler())
+
+    games = run(steam_charts.get_top_games())
+
+    assert games == [
+        {"app_id": 730, "name": "Counter-Strike 2", "players": 1_153_388, "positive_percent": 85},
+        {"app_id": 570, "name": "Dota 2", "players": 853_696, "positive_percent": 82},
+        # 999 has no store name and is left out; ROB RUN has no reviews yet.
+        {"app_id": 4262460, "name": "ROB RUN", "players": 416_870, "positive_percent": None},
+    ]
+    asked = json.loads(requests[1].url.params["input_json"])
+    assert [i["appid"] for i in asked["ids"]] == [730, 570, 999, 4262460]
+    assert asked["data_request"] == {"include_reviews": True}
+
+
+def test_top_games_http_error_is_upstream_error(mock_http):
     mock_http(lambda r: httpx.Response(503))
 
     with pytest.raises(UpstreamError):
-        run(steamspy_client.fetch_top_games())
+        run(steam_charts.get_top_games())
+
+
+def test_top_games_unexpected_answer_is_upstream_error(mock_http):
+    mock_http(lambda r: httpx.Response(200, json={"response": {}}))
+
+    with pytest.raises(UpstreamError):
+        run(steam_charts.get_top_games())
 
 
 def test_top_games_are_cached(mock_http):
-    requests = mock_http(lambda r: httpx.Response(200, json={"730": {"appid": 730}}))
+    requests = mock_http(chart_handler())
 
-    run(stats.get_top_games())
-    run(stats.get_top_games())
+    run(steam_charts.get_top_games())
+    run(steam_charts.get_top_games())
 
-    assert len(requests) == 1
+    assert len(requests) == 2  # the chart and the store names, once
 
 
-def test_stale_top_games_are_served_when_steamspy_fails(mock_http, monkeypatch):
-    mock_http(lambda r: httpx.Response(200, json={"730": {"appid": 730}}))
-    run(stats.get_top_games())
-    monkeypatch.setattr(stats, "TOP_GAMES_TTL_SECONDS", 0)
+def test_stale_top_games_are_served_when_steam_fails(mock_http, monkeypatch):
+    mock_http(chart_handler())
+    run(steam_charts.get_top_games())
+    monkeypatch.setattr(steam_charts, "TOP_GAMES_TTL_SECONDS", 0)
     mock_http(lambda r: httpx.Response(503))
 
-    assert [g["appid"] for g in run(stats.get_top_games())] == [730]
+    assert [g["app_id"] for g in run(steam_charts.get_top_games())] == [730, 570, 4262460]
 
 
 def test_steamspy_requests_are_spaced_out(monkeypatch):
@@ -113,6 +156,21 @@ def test_search_games_maps_store_results(mock_http):
         {"app_id": 730, "name": "Counter-Strike 2"}
     ]
     assert requests[0].url.params["term"] == "counter"
+
+
+def test_search_goes_through_the_steam_queue(mock_http, monkeypatch):
+    waits = []
+
+    class CountingPacer:
+        async def wait(self):
+            waits.append(1)
+
+    monkeypatch.setattr(steam_store, "steam_pacer", CountingPacer())
+    mock_http(lambda r: httpx.Response(200, json={"total": 0}))
+
+    run(steam_search.search_games("counter"))
+
+    assert len(waits) == 1
 
 
 def test_search_games_no_items(mock_http):

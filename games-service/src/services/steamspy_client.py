@@ -31,8 +31,3 @@ async def fetch_all_stats(app_id: int) -> dict | None:
     if not data.get("name"):
         return None
     return data
-
-
-async def fetch_top_games() -> list[dict]:
-    data = await _get({"request": "top100in2weeks"})
-    return list(data.values())

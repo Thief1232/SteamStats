@@ -22,6 +22,7 @@ services:
       timeout: 3s
       retries: 10
 
+  # Database of games_service. Keeps its old name so the existing volume is reused.
   steamspy_postgres:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -54,8 +55,8 @@ services:
       postgres:
         condition: service_healthy
 
-  steamspy_service:
-    build: ./steamspy-service
+  games_service:
+    build: ./games-service
     restart: unless-stopped
     environment:
       DB_HOST: steamspy_postgres
@@ -75,10 +76,11 @@ services:
     restart: unless-stopped
 
   caddy:
-    image: caddy:2.10-alpine
+    # Own image with the Caddyfile copied in (see caddy/Dockerfile): a bind mount would
+    # keep pointing at the old, deleted file after Dokploy re-clones the repo on deploy.
+    build: ./caddy
     restart: unless-stopped
     volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     # Explicit, so Caddy stays on the project network when Dokploy attaches its own
@@ -86,7 +88,7 @@ services:
     networks: [default]
     depends_on:
       - backend
-      - steamspy_service
+      - games_service
       - frontend
 
 volumes:

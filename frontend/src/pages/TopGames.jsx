@@ -4,17 +4,12 @@ import TerminalWindow from '../components/TerminalWindow';
 import MeterRow from '../components/MeterRow';
 import StatusBar from '../components/StatusBar';
 import { getTopGames, searchGames } from '../api/client';
-import { fmtInt, fmtPct } from '../lib/format';
+import { fmtInt } from '../lib/format';
 import './Home.css';
 import './Profile.css';
 import './TopGames.css';
 
 const DISPLAY_LIMIT = 30;
-
-function ratingOf(g) {
-  const total = g.positive + g.negative;
-  return total > 0 ? (g.positive / total) * 100 : null;
-}
 
 // games: undefined = loading, 'error' = failed, array = loaded
 export default function TopGames() {
@@ -37,9 +32,10 @@ export default function TopGames() {
 
   const topGames = useMemo(() => {
     if (!Array.isArray(games)) return [];
-    const sorted = [...games].sort((a, b) => b.ccu - a.ccu).slice(0, DISPLAY_LIMIT);
-    const maxCcu = Math.max(...sorted.map((g) => g.ccu), 1);
-    return sorted.map((g) => ({ ...g, ratio: g.ccu / maxCcu, rating: ratingOf(g) }));
+    // Steam's chart of players in game right now, already ranked.
+    const top = games.slice(0, DISPLAY_LIMIT);
+    const maxPlayers = Math.max(...top.map((g) => g.players ?? 0), 1);
+    return top.map((g) => ({ ...g, ratio: (g.players ?? 0) / maxPlayers }));
   }, [games]);
 
   async function handleLookup(e) {
@@ -111,7 +107,7 @@ export default function TopGames() {
           )}
         </TerminalWindow>
 
-        <TerminalWindow title="C:\STEAMSTATS\GAMES.LOG" right={<span>STEAMSPY · TOP {topGames.length}</span>}>
+        <TerminalWindow title="C:\STEAMSTATS\GAMES.LOG" right={<span>STEAM · TOP {topGames.length}</span>}>
           {games === undefined && (
             <div className="dim">
               LOADING GAMES.LOG<span className="blink">_</span>
@@ -126,7 +122,7 @@ export default function TopGames() {
                     rank={i + 1}
                     name={g.name}
                     ratio={g.ratio}
-                    value={`${fmtInt(g.ccu)} online${g.rating !== null ? ` · ${fmtPct(g.rating)}%` : ''}`}
+                    value={`${fmtInt(g.players ?? 0)} online${g.positive_percent != null ? ` · ${g.positive_percent}%` : ''}`}
                   />
                 </Link>
               ))}

@@ -6,7 +6,7 @@
 	encode zstd gzip
 
 	handle /api/games/* {
-		reverse_proxy steamspy_service:8081
+		reverse_proxy games_service:8081
 	}
 
 	handle /api/* {
