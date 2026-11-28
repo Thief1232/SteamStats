@@ -90,6 +90,17 @@ def test_stale_top_games_are_served_when_steamspy_fails(mock_http, monkeypatch):
     assert [g["appid"] for g in run(stats.get_top_games())] == [730]
 
 
+def test_steamspy_requests_are_spaced_out(monkeypatch):
+    monkeypatch.setattr(steamspy_client, "MIN_INTERVAL", 0.05)
+
+    async def three_slots():
+        start = asyncio.get_running_loop().time()
+        await asyncio.gather(*(steamspy_client._wait_for_slot() for _ in range(3)))
+        return asyncio.get_running_loop().time() - start
+
+    assert 0.08 <= run(three_slots()) < 0.5
+
+
 def test_search_games_maps_store_results(mock_http):
     requests = mock_http(
         lambda r: httpx.Response(

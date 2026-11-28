@@ -10,7 +10,6 @@ import {
   getUserLibrary,
   refreshLibraryAchievements,
   getAchievementsProgress,
-  getGameStats,
   steamLoginUrl,
 } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
@@ -51,8 +50,6 @@ export default function Profile() {
   // Loading achievements costs Steam API quota, so the server allows it only when signed in.
   const [achNeedsSignIn, setAchNeedsSignIn] = useState(false);
   const signedOut = me === null || achNeedsSignIn;
-  // app_id -> SteamSPY stats, or null once the request finished without data.
-  const [gameStats, setGameStats] = useState({});
 
   // State starts fresh for every profile: App.jsx remounts this component per lookup.
   useEffect(() => {
@@ -76,37 +73,6 @@ export default function Profile() {
       cancelled = true;
     };
   }, [lookup]);
-
-  // SteamSPY data is shared by all players — load it for the 12 most played games,
-  // not the whole library, to avoid piling up requests to steamspy-service.
-  // Joined into a string so that a new library object with the same top games (after
-  // loading achievements) does not ask steamspy-service for all of them again.
-  const topKey = useMemo(() => {
-    if (!library || typeof library !== 'object') return '';
-    return [...library.games]
-      .sort((a, b) => b.playtime_minutes - a.playtime_minutes)
-      .slice(0, 12)
-      .map((g) => g.app_id)
-      .join(',');
-  }, [library]);
-  const topAppIds = useMemo(() => (topKey ? topKey.split(',').map(Number) : []), [topKey]);
-  const gameStatsLoading = topAppIds.some((id) => !(id in gameStats));
-
-  useEffect(() => {
-    let cancelled = false;
-    const store = (id, value) => !cancelled && setGameStats((prev) => ({ ...prev, [id]: value }));
-
-    // Show each game as soon as it arrives instead of waiting for the slowest one.
-    topAppIds.forEach((id) => {
-      getGameStats(id)
-        .then((s) => store(id, s || null))
-        .catch(() => store(id, null)); // a game without SteamSPY data is simply left out
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [topAppIds]);
 
   function handleSignInForAchievements() {
     // Come back to this profile, not to the visitor's own one.
@@ -166,21 +132,6 @@ export default function Profile() {
 
     return { totalHours, topGames, maxMinutes, achievementGames, distribution, maxBucket, neverPlayed, recent, mostPlayed };
   }, [library]);
-
-  // Share of positive Steam reviews for the most played games, best rated first.
-  const communityGames = useMemo(() => {
-    if (!stats) return [];
-    return stats.topGames
-      .map((g) => {
-        const spy = gameStats[g.app_id];
-        const reviews = spy ? spy.positive + spy.negative : 0;
-        // SteamSPY returns zeroed stats for games it has not indexed yet (usually fresh
-        // releases): no reviews means "no data", not a 0% rating.
-        return reviews > 0 ? { game: g, rating: (spy.positive / reviews) * 100 } : null;
-      })
-      .filter(Boolean)
-      .sort((a, b) => b.rating - a.rating);
-  }, [stats, gameStats]);
 
   if (user === undefined) {
     return (
@@ -275,35 +226,17 @@ ${user === 'not_found' ? 'Profile not found.' : 'Could not load the data. Please
           <TerminalWindow title="C:\STEAMSTATS\TOP_GAMES.LOG" right={<span>TOP 12 / {library.total_games}</span>}>
             <div className="list">
               {stats.topGames.map((g, i) => (
-                <MeterRow
-                  key={g.app_id}
-                  rank={i + 1}
-                  name={g.name}
-                  ratio={g.playtime_minutes / stats.maxMinutes}
-                  value={`${fmtHours(g.playtime_minutes)} h`}
-                />
+                <Link key={g.app_id} className="row-link" to={`/games/${g.app_id}`}>
+                  <MeterRow
+                    rank={i + 1}
+                    name={g.name}
+                    ratio={g.playtime_minutes / stats.maxMinutes}
+                    value={`${fmtHours(g.playtime_minutes)} h`}
+                  />
+                </Link>
               ))}
             </div>
           </TerminalWindow>
-
-          {communityGames.length > 0 && (
-            <TerminalWindow
-              title="C:\STEAMSTATS\COMMUNITY.LOG"
-              right={
-                <span>
-                  {communityGames.length} GAMES{gameStatsLoading && ' · LOADING'}
-                </span>
-              }
-            >
-              <div className="list">
-                {communityGames.map(({ game, rating }) => (
-                  <Link key={game.app_id} className="row-link" to={`/games/${game.app_id}`}>
-                    <MeterRow name={game.name} ratio={rating / 100} value={`${fmtPct(rating)}% positive`} />
-                  </Link>
-                ))}
-              </div>
-            </TerminalWindow>
-          )}
 
           <TerminalWindow
             title="C:\STEAMSTATS\ACHIEVEMENTS.LOG"

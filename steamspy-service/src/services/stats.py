@@ -16,7 +16,7 @@ TOP_GAMES_TTL_SECONDS = 3600
 _top_games: tuple[float, list[dict]] | None = None  # (monotonic time fetched, games)
 
 # app_id -> monotonic time SteamSPY last said it has no data for it. Without this such
-# apps were asked about again on every profile view.
+# apps were asked about on every page view, each taking a slot of the 1 req/s pace.
 # In memory: after a restart they are asked about once more, which is fine.
 _no_data: dict[int, float] = {}
 
