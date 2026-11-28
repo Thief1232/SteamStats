@@ -101,7 +101,7 @@ export default function Home() {
           </button>
         )}
         <button className="menu-item" onClick={() => navigate('/games')}>
-          <span className="menu-cursor">&gt;</span> TOP_ONLINE.EXE
+          <span className="menu-cursor">&gt;</span> GAMES.EXE
         </button>
         <button className="menu-item" onClick={() => setAbout((v) => !v)}>
           <span className="menu-cursor">&gt;</span> ABOUT.EXE

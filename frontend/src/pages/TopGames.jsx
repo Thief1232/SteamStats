@@ -111,10 +111,10 @@ export default function TopGames() {
           )}
         </TerminalWindow>
 
-        <TerminalWindow title="C:\STEAMSTATS\TOP_ONLINE.LOG" right={<span>STEAMSPY · TOP {topGames.length}</span>}>
+        <TerminalWindow title="C:\STEAMSTATS\GAMES.LOG" right={<span>STEAMSPY · TOP {topGames.length}</span>}>
           {games === undefined && (
             <div className="dim">
-              LOADING TOP_ONLINE.LOG<span className="blink">_</span>
+              LOADING GAMES.LOG<span className="blink">_</span>
             </div>
           )}
           {games === 'error' && <div className="dim">Could not load the list. Please try again later.</div>}

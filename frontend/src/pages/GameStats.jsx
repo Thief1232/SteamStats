@@ -54,7 +54,7 @@ ${result === 'not_found' ? 'SteamSPY has no data for this game.' : 'Could not lo
 `}
         </pre>
         <Link className="soon-back" to="/games">
-          &gt; RETURN TO TOP_ONLINE.EXE
+          &gt; RETURN TO GAMES.EXE
         </Link>
       </div>
     );
@@ -137,7 +137,7 @@ ${result === 'not_found' ? 'SteamSPY has no data for this game.' : 'Could not lo
 
       <StatusBar
         items={[
-          { key: 'F5', label: 'TOP ONLINE', onClick: () => navigate('/games') },
+          { key: 'F5', label: 'GAMES', onClick: () => navigate('/games') },
           { key: 'F9', label: 'HOME', onClick: () => navigate('/') },
         ]}
       />
