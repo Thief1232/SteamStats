@@ -8,7 +8,7 @@ from src.api import routers
 from src.api.deps import current_user
 from src.db.connection import get_session
 from src.services import library
-from src.services.steam_client import SteamApiError, SteamRateLimited
+from src.services.steam_client import GameDetailsPrivate, SteamApiError, SteamRateLimited
 
 STEAM_ID = 76561197960287930
 
@@ -31,9 +31,15 @@ class FakeDb:
     def __init__(self, app_ids):
         self.app_ids = app_ids  # what get_app_ids_needing_achievements returns
         self.updates: list[list[dict]] = []
+        self.include_unknown: list[bool] = []
+        self.hidden_flags: list[bool] = []  # set_game_details_hidden calls
 
-    async def get_app_ids_needing_achievements(self, session, steam_id):
+    async def get_app_ids_needing_achievements(self, session, steam_id, include_unknown=False):
+        self.include_unknown.append(include_unknown)
         return self.app_ids
+
+    async def set_game_details_hidden(self, session, steam_id, hidden):
+        self.hidden_flags.append(hidden)
 
     async def update_achievements(self, session, steam_id, rows):
         self.updates.append(rows)
@@ -46,6 +52,7 @@ def db(monkeypatch):
         library.queries, "get_app_ids_needing_achievements", fake.get_app_ids_needing_achievements
     )
     monkeypatch.setattr(library.queries, "update_achievements", fake.update_achievements)
+    monkeypatch.setattr(library.queries, "set_game_details_hidden", fake.set_game_details_hidden)
     return fake
 
 
@@ -172,6 +179,54 @@ def test_progress_is_reported_and_cleared(db, monkeypatch):
     assert library.get_achievements_progress(STEAM_ID) is None
 
 
+# --- profiles that hide game details ---------------------------------------------
+
+
+def test_hidden_game_details_cost_one_call_and_mark_all_games(db, monkeypatch):
+    calls = patch_steam(monkeypatch, {10: GameDetailsPrivate(STEAM_ID), 20: (1, 1), 30: (1, 1)})
+
+    hidden = run(library.refresh_achievements(FakeSession(), STEAM_ID))
+
+    assert hidden is True
+    assert calls == [10]  # found out with the first game, the rest were never asked
+    (rows,) = db.updates
+    assert by_app(rows) == [
+        {"app_id": a, "achievements_unlocked": None, "achievements_total": None}
+        for a in (10, 20, 30)
+    ]
+    assert db.hidden_flags == [True]
+
+
+def test_still_hidden_profile_is_probed_with_one_call(db, monkeypatch):
+    calls = patch_steam(monkeypatch, {10: GameDetailsPrivate(STEAM_ID), 20: (1, 1), 30: (1, 1)})
+
+    hidden = run(library.refresh_achievements(FakeSession(), STEAM_ID, details_hidden=True))
+
+    assert hidden is True and calls == [10]
+    assert db.include_unknown == [True]  # games without counts are candidates again
+    assert db.hidden_flags == []  # already known as hidden: nothing to update
+
+
+def test_profile_that_opened_game_details_is_noticed(db, monkeypatch):
+    patch_steam(monkeypatch, {10: (1, 2), 20: None, 30: (4, 4)})
+
+    hidden = run(library.refresh_achievements(FakeSession(), STEAM_ID, details_hidden=True))
+
+    assert hidden is False
+    assert db.hidden_flags == [False]
+    (rows,) = db.updates
+    assert len(rows) == 3
+
+
+def test_post_reports_hidden_game_details(client, monkeypatch):
+    async def hidden(session, steam_id, details_hidden=False):
+        return True
+
+    monkeypatch.setattr(routers, "refresh_achievements", hidden)
+
+    assert client.post(URL).json()["game_details_hidden"] is True
+
+
 # --- one refresh per steam_id ----------------------------------------------------
 
 
@@ -241,6 +296,8 @@ def test_pending_requests_are_cancelled_after_error(db, monkeypatch):
 
     async def fetch(steam_id, app_id):
         if app_id == 10:
+            return (1, 1)  # the first game is asked about alone
+        if app_id == 20:
             raise RuntimeError("boom")
         try:
             await asyncio.Event().wait()  # never finishes on its own
@@ -256,7 +313,7 @@ def test_pending_requests_are_cancelled_after_error(db, monkeypatch):
         await asyncio.sleep(0)  # let the cancellations be delivered
         # Checked inside the loop: asyncio.run() would cancel leftovers on exit and
         # mask a missing cancel().
-        assert sorted(cancelled) == [20, 30]
+        assert cancelled == [30]
 
     run(scenario())
 
@@ -274,6 +331,7 @@ def test_slot_is_released_when_nothing_needs_checking(db, monkeypatch):
 
 class FakeAccount:
     visibility = "public"
+    game_details_hidden_at = None
 
 
 class FakeUser:
@@ -306,7 +364,7 @@ URL = f"/api/users/{STEAM_ID}/library/achievements"
 
 
 def test_post_returns_409_when_refresh_in_progress(client, monkeypatch):
-    async def busy(session, steam_id):
+    async def busy(session, steam_id, details_hidden=False):
         raise library.AchievementsRefreshInProgress
 
     monkeypatch.setattr(routers, "refresh_achievements", busy)
@@ -315,8 +373,8 @@ def test_post_returns_409_when_refresh_in_progress(client, monkeypatch):
 
 
 def test_post_returns_library_on_success(client, monkeypatch):
-    async def ok(session, steam_id):
-        return None
+    async def ok(session, steam_id, details_hidden=False):
+        return False
 
     monkeypatch.setattr(routers, "refresh_achievements", ok)
 
@@ -364,7 +422,7 @@ def test_post_requires_sign_in(monkeypatch):
     app.dependency_overrides[get_session] = fake_session
     called = []
 
-    async def refresh(session, steam_id):
+    async def refresh(session, steam_id, details_hidden=False):
         called.append(steam_id)
 
     monkeypatch.setattr(routers, "refresh_achievements", refresh)

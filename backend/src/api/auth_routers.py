@@ -50,6 +50,9 @@ async def steam_login(next_: str | None = Query(None, alias="next")):
             NEXT_COOKIE, quote(target, safe=""), max_age=NEXT_TTL_SECONDS,
             httponly=True, secure=_secure(), samesite="lax",
         )
+    else:
+        # Drop one left by an earlier sign-in that was abandoned halfway.
+        response.delete_cookie(NEXT_COOKIE)
     return response
 
 

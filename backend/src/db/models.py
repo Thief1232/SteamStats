@@ -27,6 +27,9 @@ class SteamAccount(Base):
     account_created: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     visibility: Mapped[str] = mapped_column(Text, nullable=False, default="public")
     linked_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    # Set when Steam answered "Profile is not public" for achievements: the owner hides
+    # game details. Cleared once Steam answers for a game again.
+    game_details_hidden_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     last_fetched_at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), nullable=False
     )

@@ -60,9 +60,11 @@ class Library(BaseModel):
     never_played_count: int
     games: list[GameEntry]
     recent: list[RecentGame]
+    # The owner hides game details, so Steam gives no achievements for this profile.
+    game_details_hidden: bool = False
 
     @classmethod
-    def from_rows(cls, rows: list) -> "Library":
+    def from_rows(cls, rows: list, game_details_hidden: bool = False) -> "Library":
         games = []
         for owned, game in rows:
             achievements = None
@@ -111,6 +113,7 @@ class Library(BaseModel):
             never_played_count=len(games) - len(played),
             games=games,
             recent=recent,
+            game_details_hidden=game_details_hidden,
         )
 
 class SteamLink(BaseModel):

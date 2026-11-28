@@ -42,7 +42,9 @@ async def get_library(steam_id: int, session: AsyncSession = Depends(get_session
         raise HTTPException(403)
 
     rows = await queries.get_library(session, steam_id)
-    return Library.from_rows(rows)
+    return Library.from_rows(
+        rows, game_details_hidden=account.game_details_hidden_at is not None
+    )
 
 
 # Costs up to one Steam API call per game, so only signed-in users may start it
@@ -60,11 +62,13 @@ async def refresh_library_achievements(
         raise HTTPException(403)
     log.info("achievements refresh of %s requested by user %s", steam_id, user.id)
     try:
-        await refresh_achievements(session, steam_id)
+        hidden = await refresh_achievements(
+            session, steam_id, details_hidden=account.game_details_hidden_at is not None
+        )
     except AchievementsRefreshInProgress:
         raise HTTPException(409, "Achievements refresh already in progress") from None
     rows = await queries.get_library(session, steam_id)
-    return Library.from_rows(rows)
+    return Library.from_rows(rows, game_details_hidden=hidden)
 
 
 @router.get(

@@ -125,3 +125,20 @@ def test_unmocked_request_fails_instead_of_reaching_steamspy():
     # The autouse no_network fixture (conftest.py) is what makes this raise.
     with pytest.raises(RuntimeError, match="tried to reach the network"):
         run(steamspy_client.fetch_all_stats(730))
+
+
+class _NoRows:
+    """Stands in for src.db.queries: an empty game_stats table."""
+
+    async def get_game_stats(self, session, app_id):
+        return None
+
+
+def test_app_without_steamspy_data_is_not_asked_about_again(mock_http, monkeypatch):
+    monkeypatch.setattr(stats.queries, "get_game_stats", _NoRows().get_game_stats)
+    requests = mock_http(lambda r: httpx.Response(200, json={"appid": 1, "name": ""}))
+
+    assert run(stats.get_or_refresh_stats(None, 1)) is None
+    assert run(stats.get_or_refresh_stats(None, 1)) is None
+
+    assert len(requests) == 1  # the second view used the remembered "no data"

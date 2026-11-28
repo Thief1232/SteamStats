@@ -199,6 +199,32 @@ def test_fetch_achievements_definite_no_answer_returns_none(mock_http, status):
     assert run(steam_client.fetch_achievements(1, 440)) is None
 
 
+def test_fetch_achievements_hidden_game_details_raise(mock_http):
+    body = {"playerstats": {"error": "Profile is not public", "success": False}}
+    mock_http(lambda r: httpx.Response(403, json=body))
+
+    with pytest.raises(steam_client.GameDetailsPrivate):
+        run(steam_client.fetch_achievements(1, 440))
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        # Steam sometimes answers 200 with an HTML page or an empty body during incidents.
+        httpx.Response(200, text="<html>Service Unavailable</html>"),
+        httpx.Response(200, text=""),
+        httpx.Response(200, json={"unexpected": {}}),
+    ],
+)
+def test_malformed_200_is_a_transient_steam_error(mock_http, response):
+    mock_http(lambda r: response)
+
+    with pytest.raises(steam_client.SteamApiError):
+        run(steam_client.fetch_player_summary("1"))
+    with pytest.raises(steam_client.SteamApiError):
+        run(steam_client.fetch_achievements(1, 440))
+
+
 def test_fetch_achievements_unexpected_400_is_not_taken_as_no_achievements(mock_http):
     mock_http(lambda r: httpx.Response(400, json={"error": "bad request"}))
 

@@ -336,6 +336,13 @@ ${user === 'not_found' ? 'Profile not found.' : 'Could not load the data. Please
                 Could not load achievements. Please try again.
               </div>
             )}
+            {library.game_details_hidden && !achLoading && (
+              <div className="dim" style={{ marginTop: 12 }}>
+                Steam does not share this profile&apos;s achievements: its game details are
+                private (Steam → Edit Profile → Privacy Settings → Game details). Once they are
+                public, refresh again.
+              </div>
+            )}
             {stats.achievementGames.length > 0 ? (
               <div className="list" style={{ marginTop: 16 }}>
                 {stats.achievementGames.map((g) => (
@@ -350,7 +357,8 @@ ${user === 'not_found' ? 'Profile not found.' : 'Could not load the data. Please
             ) : (
               !achLoading &&
               !achError &&
-              !signedOut && (
+              !signedOut &&
+              !library.game_details_hidden && (
                 <div className="dim" style={{ marginTop: 12 }}>
                   Achievements are not loaded automatically so the profile opens faster.
                 </div>

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.db import queries
 from src.services.cache import is_stale
 from src.services.steam_client import (
+    GameDetailsPrivate,
     SteamApiError,
     SteamRateLimited,
     fetch_achievements,
@@ -42,6 +43,7 @@ async def _fetch_achievements_limited(
             return app_id, await fetch_achievements(steam_id, app_id)
         except SteamRateLimited:
             raise  # stops the whole refresh
+        # GameDetailsPrivate is not a SteamApiError and also stops the refresh.
         except SteamApiError as e:
             log.warning("achievements of app %s for %s: %s", app_id, steam_id, e)
             return app_id, _FAILED
@@ -105,13 +107,20 @@ async def get_or_refresh_library(session: AsyncSession, steam_id: int) -> bool:
     return True
 
 
-async def refresh_achievements(session: AsyncSession, steam_id: int) -> None:
+async def refresh_achievements(
+    session: AsyncSession, steam_id: int, details_hidden: bool = False
+) -> bool:
     """Ask Steam for achievements of the games that may have changed since last time
     (see queries.get_app_ids_needing_achievements) and store them.
 
-    A game that fails transiently is skipped and asked again next time. If Steam
-    rate-limits us, the remaining requests are dropped, what was fetched is saved,
-    and SteamRateLimited is raised.
+    details_hidden: the profile was last seen hiding its game details. Returns whether
+    it hides them now.
+
+    One game is asked about first: if the owner hides game details, Steam says so for
+    every game, and one call is enough to find out. Then all those games are marked as
+    checked. A game that fails transiently is skipped and asked again next time. If
+    Steam rate-limits us, the remaining requests are dropped, what was fetched is
+    saved, and SteamRateLimited is raised.
 
     Raises AchievementsRefreshInProgress if a refresh for this steam_id is already running.
     """
@@ -122,33 +131,24 @@ async def refresh_achievements(session: AsyncSession, steam_id: int) -> None:
 
     tasks: list[asyncio.Task] = []
     try:
-        app_ids = await queries.get_app_ids_needing_achievements(session, steam_id)
+        app_ids = await queries.get_app_ids_needing_achievements(
+            session, steam_id, include_unknown=details_hidden
+        )
         if not app_ids:
-            return
+            return details_hidden
         total = len(app_ids)
         _achievements_progress[steam_id] = (0, total)
 
-        sem = asyncio.Semaphore(ACHIEVEMENTS_CONCURRENCY)
-        tasks = [
-            asyncio.create_task(_fetch_achievements_limited(sem, steam_id, app_id))
-            for app_id in app_ids
-        ]
+        rows: list[dict] = []
+        done = failed = 0
 
-        rows = []
-        done = 0
-        failed = 0
-        rate_limited = False
-        for task in asyncio.as_completed(tasks):
-            try:
-                app_id, ach = await task
-            except SteamRateLimited:
-                rate_limited = True
-                break
+        def record(app_id: int, ach) -> None:
+            nonlocal done, failed
             done += 1
             _achievements_progress[steam_id] = (done, total)
             if ach is _FAILED:
                 failed += 1
-                continue
+                return
             rows.append(
                 {
                     "app_id": app_id,
@@ -157,15 +157,45 @@ async def refresh_achievements(session: AsyncSession, steam_id: int) -> None:
                 }
             )
 
+        sem = asyncio.Semaphore(ACHIEVEMENTS_CONCURRENCY)
+        stopped_by = None
+        try:
+            record(*await _fetch_achievements_limited(sem, steam_id, app_ids[0]))
+            tasks = [
+                asyncio.create_task(_fetch_achievements_limited(sem, steam_id, app_id))
+                for app_id in app_ids[1:]
+            ]
+            for task in asyncio.as_completed(tasks):
+                record(*await task)
+        except SteamRateLimited:
+            stopped_by = "rate limit"
+        except GameDetailsPrivate:
+            stopped_by = "hidden game details"
+
+        hidden = stopped_by == "hidden game details"
+        if hidden:
+            # Every game would get the same answer: mark them all as checked so they
+            # are not asked about again until played (counts stored earlier are kept).
+            rows = [
+                {"app_id": a, "achievements_unlocked": None, "achievements_total": None}
+                for a in app_ids
+            ]
+        if hidden != details_hidden and (hidden or rows):
+            await queries.set_game_details_hidden(session, steam_id, hidden)
         await queries.update_achievements(session, steam_id, rows)
         await session.commit()
-        log.info(
-            "achievements of %s: %d of %d games checked, %d failed%s",
-            steam_id, len(rows), total, failed,
-            ", stopped by Steam rate limit" if rate_limited else "",
-        )
-        if rate_limited:
+
+        if hidden:
+            log.info("achievements of %s: game details are private, %d games marked", steam_id, total)
+        else:
+            log.info(
+                "achievements of %s: %d of %d games checked, %d failed%s",
+                steam_id, len(rows), total, failed,
+                ", stopped by Steam rate limit" if stopped_by else "",
+            )
+        if stopped_by == "rate limit":
             raise SteamRateLimited(f"achievements refresh for {steam_id} stopped early")
+        return hidden if hidden or rows else details_hidden
     finally:
         for task in tasks:
             task.cancel()

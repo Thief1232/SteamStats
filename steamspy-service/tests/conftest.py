@@ -22,10 +22,11 @@ def no_network(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def no_pacing_no_cache(monkeypatch):
-    """Tests neither wait for SteamSPY's 1 req/s pacing nor share the top-games cache."""
+    """Tests neither wait for SteamSPY's 1 req/s pacing nor share in-memory caches."""
     monkeypatch.setattr(steamspy_client, "MIN_INTERVAL", 0.0)
     monkeypatch.setattr(steamspy_client, "_next_slot", 0.0)
     monkeypatch.setattr(stats, "_top_games", None)
+    monkeypatch.setattr(stats, "_no_data", {})
 
 
 @pytest.fixture

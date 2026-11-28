@@ -96,25 +96,40 @@ async def get_library(session: AsyncSession, steam_id: int) -> list:
     return result.all()
 
 async def get_app_ids_needing_achievements(
-    session: AsyncSession, steam_id: int
+    session: AsyncSession, steam_id: int, include_unknown: bool = False
 ) -> list[int]:
     """Games whose achievements may have changed since we last asked Steam.
 
     Achievements only move while a game is played, so a game is asked about once,
     and again only after it was played since then. Never-launched games are skipped:
     nothing can be unlocked there, and they are often a large share of a library.
+
+    include_unknown also returns games checked without getting counts: used while the
+    profile hides game details, so that once it stops hiding them, those games are
+    asked about again.
     """
+    needs = [
+        OwnedGame.achievements_fetched_at.is_(None),
+        OwnedGame.last_played > OwnedGame.achievements_fetched_at,
+    ]
+    if include_unknown:
+        needs.append(OwnedGame.achievements_total.is_(None))
     result = await session.execute(
         select(OwnedGame.app_id).where(
             OwnedGame.steam_id == steam_id,
             OwnedGame.playtime_minutes > 0,
-            or_(
-                OwnedGame.achievements_fetched_at.is_(None),
-                OwnedGame.last_played > OwnedGame.achievements_fetched_at,
-            ),
+            or_(*needs),
         )
     )
     return list(result.scalars().all())
+
+
+async def set_game_details_hidden(session: AsyncSession, steam_id: int, hidden: bool) -> None:
+    await session.execute(
+        update(SteamAccount)
+        .where(SteamAccount.steam_id == steam_id)
+        .values(game_details_hidden_at=func.now() if hidden else None)
+    )
 
 
 async def update_achievements(session: AsyncSession, steam_id: int, rows: list[dict]) -> None:

@@ -56,7 +56,17 @@ def test_login_redirects_to_steam_and_remembers_next(client):
 def test_login_ignores_unsafe_next(client):
     resp = client.get("/auth/steam/login", params={"next": "//evil.example.com"})
 
-    assert auth_routers.NEXT_COOKIE not in resp.cookies
+    assert not resp.cookies.get(auth_routers.NEXT_COOKIE)
+
+
+def test_login_without_next_clears_a_leftover_one(client):
+    # An abandoned sign-in from some profile must not redirect a later plain sign-in.
+    client.cookies.set(auth_routers.NEXT_COOKIE, "%2Fu%2F42")
+
+    resp = client.get("/auth/steam/login")
+
+    set_cookie = resp.headers["set-cookie"]
+    assert set_cookie.startswith(f"{auth_routers.NEXT_COOKIE}=") and "Max-Age=0" in set_cookie
 
 
 def test_callback_returns_to_remembered_page(client):

@@ -39,6 +39,12 @@ class SteamRateLimited(SteamApiError):
     stop calling for now."""
 
 
+class GameDetailsPrivate(Exception):
+    """Steam says "Profile is not public" for a game: the owner hides game details in
+    their privacy settings, so no game of this profile will show achievements.
+    Not a failure of Steam, and not something to retry soon."""
+
+
 class _Quota:
     """Paces Web API calls and counts them against the daily budget.
 
@@ -128,10 +134,16 @@ async def _call_web_api(url: str, params: dict) -> httpx.Response:
     return resp
 
 
-def _expect_ok(resp: httpx.Response) -> dict:
+def _json_field(resp: httpx.Response, field: str):
+    """A top-level field of a 200 JSON answer. Anything else (another status, a non-JSON
+    body such as an HTML page during a Steam incident, a missing field) is treated as a
+    transient Steam failure, not as a bug in this app."""
     if resp.status_code != 200:
         raise SteamApiError(f"{resp.request.url.path}: HTTP {resp.status_code}")
-    return resp.json()
+    try:
+        return resp.json()[field]
+    except (ValueError, KeyError, TypeError) as e:
+        raise SteamApiError(f"{resp.request.url.path}: unexpected answer ({e!r})") from e
 
 
 async def resolve_vanity(vanity: str) -> str | None:
@@ -139,7 +151,7 @@ async def resolve_vanity(vanity: str) -> str | None:
         "https://api.steampowered.com/ISteamUser/ResolveVanityURL/v1/",
         {"vanityurl": vanity},
     )
-    data = _expect_ok(resp)["response"]
+    data = _json_field(resp, "response")
     if data.get("success") != 1:
         return None
     return data["steamid"]
@@ -150,7 +162,7 @@ async def fetch_player_summary(steam_id: str) -> dict | None:
         "https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/",
         {"steamids": steam_id},
     )
-    players = _expect_ok(resp)["response"]["players"]
+    players = _json_field(resp, "response").get("players", [])
     return players[0] if players else None
 
 
@@ -164,7 +176,7 @@ async def fetch_owned_games(steam_id: int) -> list[dict] | None:
             "format": "json",
         },
     )
-    data = _expect_ok(resp)["response"]
+    data = _json_field(resp, "response")
     # A private library comes back as an empty "response"; a public one with no
     # games still carries game_count (0).
     if "games" not in data:
@@ -173,9 +185,9 @@ async def fetch_owned_games(steam_id: int) -> list[dict] | None:
 
 
 async def fetch_achievements(steam_id: int, app_id: int) -> tuple[int, int] | None:
-    """(unlocked, total), or None when Steam has a definite "nothing here": the game
-    has no achievements (400 "Requested app has no stats") or the owner hides their
-    game details (403). Transient failures raise SteamApiError instead."""
+    """(unlocked, total), or None when the game has no achievements (400 "Requested app
+    has no stats"). Raises GameDetailsPrivate when the owner hides game details (403
+    "Profile is not public"), SteamApiError for transient failures."""
     resp = await _call_web_api(
         "https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/",
         {"steamid": steam_id, "appid": app_id},
@@ -183,16 +195,17 @@ async def fetch_achievements(steam_id: int, app_id: int) -> tuple[int, int] | No
     if resp.status_code in (400, 403):
         # Only Steam's own JSON answer is definite; anything else is retried later.
         try:
-            if "playerstats" in resp.json():
-                return None
-        except ValueError:
-            pass
-        raise SteamApiError(f"GetPlayerAchievements: HTTP {resp.status_code}")
-    data = _expect_ok(resp)["playerstats"]
-    if not data.get("success") or not data.get("achievements"):
+            stats = resp.json()["playerstats"]
+        except (ValueError, KeyError, TypeError):
+            raise SteamApiError(f"GetPlayerAchievements: HTTP {resp.status_code}") from None
+        if resp.status_code == 403 and "not public" in str(stats.get("error", "")).lower():
+            raise GameDetailsPrivate(steam_id)
         return None
-    achievements = data["achievements"]
-    return sum(1 for a in achievements if a["achieved"] == 1), len(achievements)
+    data = _json_field(resp, "playerstats")
+    achievements = data.get("achievements") if isinstance(data, dict) else None
+    if not data.get("success") or not achievements:
+        return None
+    return sum(1 for a in achievements if a.get("achieved") == 1), len(achievements)
 
 
 def steam_login_url(return_to: str, realm: str) -> str:
