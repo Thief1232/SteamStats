@@ -1,11 +1,28 @@
+/* Columns have fixed widths so every row of a list lines up (see MeterRow.jsx). The row is
+   13.5px; the meter is 13px with -1px letter-spacing, value and aside are 12.5px, rank 12px.
+   Track widths are written in the row's own 1ch, scaled to each cell's font size. */
 .meterrow {
+  --meter-track: calc(var(--meter-chars) * (13 / 13.5 * 1ch - 1px));
+  --value-track: calc(var(--value-chars) * 12.5 / 13.5 * 1ch);
+  --aside-track: calc(var(--aside-chars) * 12.5 / 13.5 * 1ch);
+  --rank-track: 22px;
+
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) var(--meter-track) var(--value-track);
   align-items: center;
   gap: 12px;
   padding: 4px 0;
   font-size: 13.5px;
   border-radius: 2px;
+}
+.meterrow.has-rank {
+  grid-template-columns: var(--rank-track) minmax(0, 1fr) var(--meter-track) var(--value-track);
+}
+.meterrow.has-aside {
+  grid-template-columns: minmax(0, 1fr) var(--meter-track) var(--value-track) var(--aside-track);
+}
+.meterrow.has-rank.has-aside {
+  grid-template-columns: var(--rank-track) minmax(0, 1fr) var(--meter-track) var(--value-track) var(--aside-track);
 }
 
 .meterrow:hover {
@@ -14,7 +31,6 @@
 
 .meterrow-rank {
   font-size: 12px;
-  width: 1.6em;
 }
 
 .meterrow-name {
@@ -23,23 +39,36 @@
   white-space: nowrap;
 }
 
+/* A fixed box: the block characters can come from a fallback font whose widths differ, and
+   the bar must not push the columns after it. */
 .meterrow-meter {
   font-size: 13px;
   letter-spacing: -1px;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
-.meterrow-value {
+.meterrow-value,
+.meterrow-aside {
   white-space: nowrap;
   text-align: right;
-  min-width: 9ch;
   font-size: 12.5px;
 }
 
 @media (max-width: 560px) {
-  .meterrow {
-    grid-template-columns: auto 1fr auto;
-  }
   .meterrow-meter {
     display: none;
+  }
+  .meterrow {
+    grid-template-columns: minmax(0, 1fr) var(--value-track);
+  }
+  .meterrow.has-rank {
+    grid-template-columns: var(--rank-track) minmax(0, 1fr) var(--value-track);
+  }
+  .meterrow.has-aside {
+    grid-template-columns: minmax(0, 1fr) var(--value-track) var(--aside-track);
+  }
+  .meterrow.has-rank.has-aside {
+    grid-template-columns: var(--rank-track) minmax(0, 1fr) var(--value-track) var(--aside-track);
   }
 }

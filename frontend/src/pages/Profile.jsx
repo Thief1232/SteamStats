@@ -232,6 +232,7 @@ ${user === 'not_found' ? 'Profile not found.' : 'Could not load the data. Please
                     name={g.name}
                     ratio={g.playtime_minutes / stats.maxMinutes}
                     value={`${fmtHours(g.playtime_minutes)} h`}
+                    valueWidth={11}
                   />
                 </Link>
               ))}
@@ -283,6 +284,7 @@ ${user === 'not_found' ? 'Profile not found.' : 'Could not load the data. Please
                     name={g.name}
                     ratio={g.achievements.pct / 100}
                     value={`${g.achievements.unlocked}/${g.achievements.total} · ${fmtPct(g.achievements.pct)}%`}
+                    valueWidth={20}
                   />
                 ))}
               </div>
@@ -323,7 +325,7 @@ ${user === 'not_found' ? 'Profile not found.' : 'Could not load the data. Please
             <TerminalWindow title="C:\STEAMSTATS\HISTOGRAM.LOG">
               <div className="list">
                 {stats.distribution.map((d) => (
-                  <MeterRow key={d.label} name={d.label} ratio={d.count / stats.maxBucket} value={`${d.count} games`} meterWidth={14} />
+                  <MeterRow key={d.label} name={d.label} ratio={d.count / stats.maxBucket} value={`${d.count} games`} meterWidth={14} valueWidth={10} />
                 ))}
               </div>
             </TerminalWindow>

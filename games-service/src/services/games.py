@@ -8,6 +8,7 @@ from src.db import queries
 from src.db.models import GameInfo, GamePrice
 from src.services.http import UpstreamError
 from src.services.single_flight import single_flight
+from src.services.steam_charts import get_top_games
 from src.services.steam_store import CURRENCIES, fetch_players, fetch_prices, fetch_store_info
 
 log = logging.getLogger(__name__)
@@ -25,7 +26,7 @@ _no_store_page: dict[int, float] = {}
 # Steam failing, every view would otherwise send up to 20 calls again.
 PRICES_RETRY_SECONDS = 300
 _prices_failed: dict[int, float] = {}  # app_id -> monotonic time of that refresh
-# Players online, kept in memory per app.
+# Players online, kept in memory per app (also when unknown).
 PLAYERS_TTL_SECONDS = 600
 _players: dict[int, tuple[float, int | None]] = {}
 
@@ -39,12 +40,36 @@ async def get_players(app_id: int) -> int | None:
     cached = _players.get(app_id)
     if cached is not None and time.monotonic() - cached[0] < PLAYERS_TTL_SECONDS:
         return cached[1]
-    try:
-        players = await single_flight(("players", app_id), lambda: fetch_players(app_id))
-    except UpstreamError as e:
-        log.warning("players of app %s: %s", app_id, e)
-        players = None
+    players = await single_flight(("players", app_id), lambda: _ask_players(app_id))
     _players[app_id] = (time.monotonic(), players)
+    return players
+
+
+async def _ask_players(app_id: int) -> int | None:
+    """GetNumberOfCurrentPlayers, else the app's line in Steam's chart of the top 100.
+    Some games are not counted by the first (Deadlock: 404) yet are in the chart. The
+    chart is the top games list with its own 10-minute cache, shared with /api/games/top,
+    so this costs at most its two calls per 10 minutes. Never raises."""
+    try:
+        players, error = await fetch_players(app_id), None
+    except UpstreamError as e:
+        players, error = None, e
+    if players is not None:
+        return players
+
+    try:
+        top = await get_top_games()
+    except UpstreamError:  # the chart is down too: unknown, like before the fallback
+        top = []
+    players = next((g["players"] for g in top if g["app_id"] == app_id), None)
+    if players is not None:
+        log.info(
+            "players of app %s from the Steam chart (GetNumberOfCurrentPlayers: %s)",
+            app_id,
+            error or "not counted",
+        )
+    elif error is not None:
+        log.warning("players of app %s: %s", app_id, error)
     return players
 
 

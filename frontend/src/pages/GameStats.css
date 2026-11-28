@@ -15,7 +15,7 @@
 
 .price-table {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   column-gap: 24px;
   font-size: 13.5px;
 }
@@ -45,6 +45,10 @@
   white-space: nowrap;
 }
 
+.price-symbol {
+  white-space: nowrap;
+}
+
 .price-currency {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -61,4 +65,11 @@
 }
 .price-note a {
   color: inherit;
+}
+
+/* Four columns now: tighter gaps keep the currency name from being cut short on a phone. */
+@media (max-width: 560px) {
+  .price-table {
+    column-gap: 12px;
+  }
 }

@@ -122,7 +122,10 @@ export default function TopGames() {
                     rank={i + 1}
                     name={g.name}
                     ratio={g.ratio}
-                    value={`${fmtInt(g.players ?? 0)} online${g.positive_percent != null ? ` · ${g.positive_percent}%` : ''}`}
+                    value={`${fmtInt(g.players ?? 0)} online`}
+                    valueWidth={17}
+                    aside={g.positive_percent != null ? `· ${g.positive_percent}%` : ''}
+                    asideWidth={6}
                   />
                 </Link>
               ))}

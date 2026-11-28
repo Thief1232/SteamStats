@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -14,11 +15,12 @@ from fastapi.testclient import TestClient
 from src.api.routers import router
 from src.db import queries
 from src.db.connection import get_session
-from src.services import exchange_rates, games, steam_store
+from src.services import exchange_rates, games, steam_charts, steam_store
 from src.services.http import Pacer, UpstreamError
 from src.services.single_flight import single_flight
 
 ELDEN_RING = 1245620
+DEADLOCK = 1422450  # GetNumberOfCurrentPlayers answers 404 for it (seen on prod)
 
 
 def no_store_page_item(app_id: int) -> dict:
@@ -326,10 +328,73 @@ def test_players_are_kept_for_ten_minutes(steam):
     assert len(steam.asked("/GetNumberOfCurrentPlayers/v1/")) == 1
 
 
-def test_players_unknown_to_steam_are_none(steam):
-    steam.players = {"result": 42}
+def players_handler(players, chart_status: int = 200):
+    """GetNumberOfCurrentPlayers answers players(); Steam's chart has only Deadlock."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith("/GetNumberOfCurrentPlayers/v1/"):
+            return players()
+        if path.endswith("/GetGamesByConcurrentPlayers/v1/"):
+            if chart_status != 200:
+                return httpx.Response(chart_status)
+            ranks = [{"rank": 1, "appid": DEADLOCK, "concurrent_in_game": 178_000}]
+            return httpx.Response(200, json={"response": {"ranks": ranks}})
+        if path.endswith("/GetItems/v1/"):  # the chart's names and reviews
+            item = {"id": DEADLOCK, "appid": DEADLOCK, "name": "Deadlock"}
+            return httpx.Response(200, json={"response": {"store_items": [item]}})
+        return httpx.Response(404)
+
+    return handler
+
+
+def _chart_calls(requests):
+    return [r for r in requests if r.url.path.endswith("/GetGamesByConcurrentPlayers/v1/")]
+
+
+NOT_COUNTED = {
+    "404": lambda: httpx.Response(404),
+    "503": lambda: httpx.Response(503),
+    "not counted": lambda: httpx.Response(200, json={"response": {"result": 42}}),
+}
+
+
+@pytest.mark.parametrize("why", NOT_COUNTED)
+def test_players_not_counted_come_from_the_chart(mock_http, caplog, why):
+    requests = mock_http(players_handler(NOT_COUNTED[why]))
+
+    with caplog.at_level(logging.INFO):
+        assert run(games.get_players(DEADLOCK)) == 178_000
+    assert run(games.get_players(DEADLOCK)) == 178_000  # kept for ten minutes
+    assert len(requests) == 3  # players, chart, chart names
+    run(steam_charts.get_top_games())
+    assert len(requests) == 3  # the chart is the top games list, cached once for both
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING and r.name == games.__name__]
+
+
+@pytest.mark.parametrize("why", NOT_COUNTED)
+def test_players_of_a_game_not_counted_and_not_in_the_chart_are_none(mock_http, why):
+    requests = mock_http(players_handler(NOT_COUNTED[why]))
 
     assert run(games.get_players(ELDEN_RING)) is None
+    assert run(games.get_players(ELDEN_RING)) is None
+    assert len(requests) == 3  # None is kept for ten minutes too
+
+
+def test_players_with_the_chart_down_too_are_none_not_an_error(mock_http):
+    requests = mock_http(players_handler(NOT_COUNTED["404"], chart_status=503))
+
+    assert run(games.get_players(DEADLOCK)) is None
+    assert run(games.get_players(DEADLOCK)) is None
+    assert len(requests) == 2
+
+
+def test_counted_players_do_not_ask_the_chart(mock_http):
+    counted = {"response": {"player_count": 42_000, "result": 1}}
+    requests = mock_http(players_handler(lambda: httpx.Response(200, json=counted)))
+
+    assert run(games.get_players(DEADLOCK)) == 42_000
+    assert _chart_calls(requests) == []
 
 
 def test_players_failure_is_none_not_an_error(mock_http):

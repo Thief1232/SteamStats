@@ -6,7 +6,7 @@ import MeterRow from '../components/MeterRow';
 import StatusBar from '../components/StatusBar';
 import SteamLink from '../components/SteamLink';
 import { getGame, getGamePrices } from '../api/client';
-import { fmtHours, fmtInt } from '../lib/format';
+import { CURRENCY_SYMBOLS, fmtHours, fmtInt, priceWithoutSymbol } from '../lib/format';
 import './Profile.css';
 import './Notice.css';
 import './GameStats.css';
@@ -129,11 +129,12 @@ ${result === 'not_found' ? 'Steam has no store page for this game.' : 'Could not
             <>
               {game.review_label && <div className="review-label">{game.review_label.toUpperCase()}</div>}
               <div className="list">
-                <MeterRow name="POSITIVE" ratio={game.review_percent / 100} value={`${game.review_percent}%`} />
+                <MeterRow name="POSITIVE" ratio={game.review_percent / 100} value={`${game.review_percent}%`} valueWidth={4} />
                 <MeterRow
                   name="NEGATIVE"
                   ratio={(100 - game.review_percent) / 100}
                   value={`${100 - game.review_percent}%`}
+                  valueWidth={4}
                 />
               </div>
             </>
@@ -154,15 +155,17 @@ ${result === 'not_found' ? 'Steam has no store page for this game.' : 'Could not
           ) : (
             <>
               <div className="price-table">
+                <span className="price-head" />
                 <span className="price-head">CURRENCY</span>
                 <span className="price-head price-num">PRICE</span>
                 <span className="price-head price-num">IN USD</span>
                 {prices.map((p) => (
                   <div className="price-row" key={p.currency}>
+                    <span className="price-symbol">{CURRENCY_SYMBOLS[p.currency] ?? p.currency}</span>
                     <span className="price-currency">{p.currency_name}</span>
                     <span className="price-num mono-num">
                       {p.discount_pct > 0 && <span className="price-discount">-{p.discount_pct}% </span>}
-                      {p.formatted ?? <span className="faint">N/A</span>}
+                      {p.formatted != null ? priceWithoutSymbol(p.formatted, p.currency) : <span className="faint">N/A</span>}
                     </span>
                     <span className="price-num mono-num dim">{p.usd != null ? fmtUsd(p.usd) : '—'}</span>
                   </div>
