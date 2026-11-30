@@ -1,0 +1,135 @@
+{
+  "_about": "Response fields that frontend/src read, per endpoint client.js calls. Checked against the OpenAPI snapshots by contracts/openapi_contract.py and by <service>/tests/test_contract.py. Field path: dots for objects, [] for array items ('games[].name'; a bare '[]' is the body itself). Type: string | integer | number (accepts integer) | boolean | object. A trailing '?' means the frontend handles null/absent; without it the schema must never allow null. 'values': literals the frontend compares with, they must be in the schema's enum. 'query': query parameters the frontend sends. 'kind': 'navigation' is a link the browser follows, not a fetch. Keep it to what the code really reads; fixture mode (VITE_USE_FIXTURES) is ignored.",
+  "endpoints": [
+    {
+      "service": "backend",
+      "method": "GET",
+      "path": "/api/me",
+      "fields": {
+        "steam.steam_id": "string",
+        "steam.persona_name": "string"
+      }
+    },
+    {
+      "service": "backend",
+      "method": "GET",
+      "path": "/api/users/{lookup}",
+      "fields": {
+        "steam_id": "string",
+        "persona_name": "string",
+        "avatar_url": "string",
+        "profile_url": "string",
+        "account_created": "integer?",
+        "visibility": { "type": "string", "values": ["private"] }
+      }
+    },
+    {
+      "service": "backend",
+      "method": "GET",
+      "path": "/api/users/{steam_id}/library",
+      "fields": {
+        "total_games": "number",
+        "total_playtime_minutes": "number",
+        "played_count": "number",
+        "never_played_count": "number",
+        "game_details_hidden": "boolean?",
+        "games[]": "object",
+        "games[].app_id": "integer",
+        "games[].name": "string",
+        "games[].playtime_minutes": "number",
+        "games[].achievements": "object?",
+        "games[].achievements.unlocked": "number",
+        "games[].achievements.total": "number",
+        "games[].achievements.pct": "number",
+        "recent[]": "object",
+        "recent[].name": "string",
+        "recent[].playtime_2weeks_minutes": "number"
+      }
+    },
+    {
+      "service": "backend",
+      "method": "POST",
+      "path": "/api/users/{steam_id}/library/achievements",
+      "fields_like": "GET /api/users/{}/library"
+    },
+    {
+      "service": "backend",
+      "method": "GET",
+      "path": "/api/users/{steam_id}/library/achievements/progress",
+      "fields": {
+        "done": "number",
+        "total": "number"
+      }
+    },
+    {
+      "service": "backend",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "status": "204"
+    },
+    {
+      "service": "backend",
+      "method": "GET",
+      "path": "/auth/steam/login",
+      "kind": "navigation",
+      "query": ["next"]
+    },
+    {
+      "service": "games-service",
+      "method": "GET",
+      "path": "/api/games/{app_id}",
+      "fields": {
+        "app_id": "integer",
+        "name": "string",
+        "developers[]": "string",
+        "genres[]": "string",
+        "release_date": "string?",
+        "is_free": "boolean",
+        "review_count": "number",
+        "review_percent": "number?",
+        "review_label": "string?",
+        "players": "number?",
+        "owners_min": "number?",
+        "owners_max": "number?",
+        "average_playtime": "number?",
+        "median_playtime": "number?"
+      }
+    },
+    {
+      "service": "games-service",
+      "method": "GET",
+      "path": "/api/games/{app_id}/prices",
+      "fields": {
+        "[]": "object",
+        "[].currency": "string",
+        "[].currency_name": "string",
+        "[].formatted": "string?",
+        "[].discount_pct": "number?",
+        "[].usd": "number?"
+      }
+    },
+    {
+      "service": "games-service",
+      "method": "GET",
+      "path": "/api/games/top",
+      "fields": {
+        "[]": "object",
+        "[].app_id": "integer",
+        "[].name": "string",
+        "[].players": "number?",
+        "[].positive_percent": "number?"
+      }
+    },
+    {
+      "service": "games-service",
+      "method": "GET",
+      "path": "/api/games/search",
+      "query": ["q"],
+      "fields": {
+        "[]": "object",
+        "[].app_id": "integer",
+        "[].name": "string"
+      }
+    }
+  ]
+}

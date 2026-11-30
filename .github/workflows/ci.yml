@@ -76,3 +76,16 @@ jobs:
         run: npm run lint
       - name: Build
         run: npm run build
+
+  # The frontend must not read a field the API stopped sending. The per-service pytest runs
+  # check the live schema; this checks the committed snapshots, the field list and client.js
+  # against each other (standard library only, no install).
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Frontend fields vs API snapshots
+        run: python contracts/openapi_contract.py

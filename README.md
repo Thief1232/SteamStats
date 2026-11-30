@@ -61,6 +61,29 @@ docker compose exec backend alembic revision --autogenerate --rev-id 0002 -m "ad
 CI applies the migrations to an empty database and fails if the models and the
 migrations disagree (`alembic check`).
 
+## API contract
+
+The services never call each other: the browser talks to one address, and Caddy sends
+`/api/games/*` to games-service and the rest of `/api/*` and `/auth/*` to the backend.
+`contracts/` holds what they promise the frontend:
+
+- `backend.openapi.json`, `games-service.openapi.json`: the API of each service,
+  generated from its response models (`app.openapi()`). This is the API reference.
+- `frontend-fields.json`: every endpoint `frontend/src/api/client.js` calls and the
+  response fields the pages read.
+
+`tests/test_contract.py` in each service fails when the API changed but its snapshot
+was not updated, or when the frontend reads a field the schema does not have. After an
+intended API change, update the snapshot and commit it:
+
+```sh
+cd <service> && UPDATE_CONTRACTS=1 .venv/bin/python -m pytest tests/test_contract.py -k snapshot
+```
+
+When the frontend starts reading a new field, add it to `frontend-fields.json`.
+`python contracts/openapi_contract.py` checks the snapshots, the field list and
+`client.js` against each other with no dependencies (the `contracts` job in CI).
+
 ## Steam API usage
 
 Steam allows about 100k Web API calls a day per key, and its CDN blocks an IP that
