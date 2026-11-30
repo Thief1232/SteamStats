@@ -1,13 +1,18 @@
 import os
 
 import httpx
+import network_guard
 import pytest
+from network_guard import no_sockets  # noqa: F401  (autouse: fails a test that reached a socket)
 
 # steam_client reads the key at import time, so it has to be set before any
 # test module imports it.
 os.environ.setdefault("STEAM_API_KEY", "test-key")
 
 from src.services import steam_client  # noqa: E402
+
+# From here to the end of the process no socket reaches outside (see testkit/network_guard.py).
+network_guard.install()
 
 _RealAsyncClient = httpx.AsyncClient
 

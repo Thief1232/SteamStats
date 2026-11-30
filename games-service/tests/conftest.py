@@ -1,5 +1,7 @@
 import httpx
+import network_guard
 import pytest
+from network_guard import no_sockets  # noqa: F401  (autouse: fails a test that reached a socket)
 
 from src.services import (
     exchange_rates,
@@ -11,6 +13,9 @@ from src.services import (
     steam_store,
     steamspy_client,
 )
+
+# From here to the end of the process no socket reaches outside (see testkit/network_guard.py).
+network_guard.install()
 
 _RealAsyncClient = httpx.AsyncClient
 
