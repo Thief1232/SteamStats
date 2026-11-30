@@ -1,0 +1,8 @@
+.venv
+__pycache__/
+*.pyc
+.env
+# A local DATA_DIR (the SQLite file lives on a docker volume in production).
+data/
+*.sqlite3
+*.sqlite3-*

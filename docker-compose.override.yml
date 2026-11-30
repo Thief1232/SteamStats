@@ -32,6 +32,17 @@ services:
     ports:
       - "127.0.0.1:8081:8081"
 
+  steam_service:
+    command: ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8082", "--reload"]
+    volumes:
+      - type: bind
+        source: ./steam-service
+        target: /app
+        bind:
+          create_host_path: false
+    ports:
+      - "127.0.0.1:8082:8082"
+
   frontend:
     build:
       context: ./frontend

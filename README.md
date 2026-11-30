@@ -18,6 +18,12 @@ a top of games by players online right now (Steam's own chart) and a page per ga
   top by current players (Steam's charts), store info, reviews, players online and
   regional prices (Steam store, no API key needed), owners estimate and playtime
   (SteamSPY), prices converted to USD with daily rates from ExchangeRate-API.
+- **`steam-service/`** — internal service (no public route) that becomes the
+  project's only client of Steam: one queue and one request limit for the server's
+  IP and API key, and the scheduled collectors. Today it collects the player-count
+  chart every 10 minutes and holds the snapshots for games-service (SQLite on a
+  volume, kept 30 days); backend and games-service move their Steam calls to it in
+  the next steps.
 - **`frontend/`** — React + Vite.
 - **`caddy/`** — reverse proxy that serves everything under a single address
   (on the server, Dokploy's Traefik sits in front of it and handles HTTPS).
@@ -45,7 +51,9 @@ answers every API call from the fixtures in `src/data/`.
 On a server with [Dokploy](https://dokploy.com): create a Docker Compose app from
 this repository with Compose Path `./docker-compose.yml`, paste the variables from
 `.env.example` (with production values) into the Environment tab, and add the
-domain on service `caddy`, port 80, with HTTPS.
+domain on service `caddy`, port 80, with HTTPS. Set `COLLECTOR_ENABLED=1` there:
+without it steam-service collects no history. Locally it stays off, so the stack
+does not call Steam from a home IP.
 
 ## Database changes
 
@@ -63,12 +71,14 @@ migrations disagree (`alembic check`).
 
 ## API contract
 
-The services never call each other: the browser talks to one address, and Caddy sends
-`/api/games/*` to games-service and the rest of `/api/*` and `/auth/*` to the backend.
-`contracts/` holds what they promise the frontend:
+The browser talks to one address, and Caddy sends `/api/games/*` to games-service and
+the rest of `/api/*` and `/auth/*` to the backend. Between themselves the services use
+plain HTTP inside the compose network (no message broker): steam-service delivers
+collected snapshots to games-service. `contracts/` holds what the services promise:
 
-- `backend.openapi.json`, `games-service.openapi.json`: the API of each service,
-  generated from its response models (`app.openapi()`). This is the API reference.
+- `backend.openapi.json`, `games-service.openapi.json`, `steam-service.openapi.json`:
+  the API of each service, generated from its response models (`app.openapi()`).
+  This is the API reference.
 - `frontend-fields.json`: every endpoint `frontend/src/api/client.js` calls and the
   response fields the pages read.
 
@@ -93,10 +103,16 @@ Achievements are fetched only for games played since they were last checked.
 games-service uses only keyless endpoints, paced at 5 calls a second
 (`games-service/src/services/steam_store.py`); store info and prices are kept for a
 day, so a game's price table costs 20 calls at most once a day.
+steam-service (`steam-service/src/gateway.py`) takes over all of these calls: one
+queue per Steam host (5 calls a second to the Web API, 1 a second and at most 150 per
+5 minutes to the store), people's requests ahead of batches and of the collectors,
+the key's daily budget kept across restarts, and a pause of 5 minutes, doubling up to
+an hour, when Steam blocks it. `GET /v1/status` inside the container shows the queues,
+the budget and the collector.
 
 ## Logs
 
-Both Python services write one line per event to stdout, the same format as
+The Python services write one line per event to stdout, the same format as
 uvicorn's request lines, e.g.
 `2026-11-27T14:03:12Z WARNING [src.services.steam_client] Steam throttles us ...`.
 On the server they are in Dokploy (the app's Logs tab, per service); locally,

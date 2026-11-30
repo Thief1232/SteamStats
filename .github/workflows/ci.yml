@@ -11,11 +11,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [backend, games-service]
+        service: [backend, games-service, steam-service]
     defaults:
       run:
         working-directory: ${{ matrix.service }}
-    # Throwaway database for the migration check.
+    # Throwaway database for the migration check (steam-service keeps SQLite and has no
+    # migrations, it just starts the container unused).
     services:
       postgres:
         image: postgres:16-alpine
@@ -52,6 +53,7 @@ jobs:
       # Migrations apply to an empty DB, the models match them (a model change without
       # a migration fails here), and downgrade/upgrade round-trips.
       - name: Migrations
+        if: matrix.service != 'steam-service'
         run: |
           alembic upgrade head
           alembic check

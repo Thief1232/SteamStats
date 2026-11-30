@@ -69,6 +69,28 @@ services:
       steamspy_postgres:
         condition: service_healthy
 
+  # The only client of Steam (internal: no ports, Caddy does not route to it). Keep it to
+  # ONE container and one process: the request limits are held in memory.
+  steam_service:
+    build: ./steam-service
+    restart: unless-stopped
+    environment:
+      STEAM_API_KEY: ${STEAM_API_KEY:?see .env.example}
+      # 1 on the server (scheduled collection of player counts), off unless asked for.
+      COLLECTOR_ENABLED: ${COLLECTOR_ENABLED:-0}
+      GAMES_SERVICE_URL: http://games_service:8081
+      DATA_DIR: /data
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      # SQLite buffer (request budget, snapshots not yet delivered); no backup needed.
+      - steam_service_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8082/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
   frontend:
     build:
       context: ./frontend
@@ -94,6 +116,7 @@ services:
 volumes:
   postgres_data:
   steamspy_postgres_data:
+  steam_service_data:
   frontend_node_modules:
   caddy_data:
   caddy_config:

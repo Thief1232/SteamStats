@@ -1,0 +1,1529 @@
+{
+  "components": {
+    "schemas": {
+      "Achievements": {
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "none",
+              "details_private"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "unlocked": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unlocked"
+          }
+        },
+        "required": [
+          "status",
+          "unlocked",
+          "total"
+        ],
+        "title": "Achievements",
+        "type": "object"
+      },
+      "BanStatus": {
+        "description": "The IP-wide pause after a CDN 403: every lane stops.",
+        "properties": {
+          "pause_length_seconds": {
+            "title": "Pause Length Seconds",
+            "type": "integer"
+          },
+          "paused_for_seconds": {
+            "title": "Paused For Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "paused_for_seconds",
+          "pause_length_seconds"
+        ],
+        "title": "BanStatus",
+        "type": "object"
+      },
+      "ChartStatus": {
+        "properties": {
+          "games": {
+            "title": "Games",
+            "type": "integer"
+          },
+          "ranks": {
+            "title": "Ranks",
+            "type": "integer"
+          },
+          "steam_last_update": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steam Last Update"
+          },
+          "taken_at": {
+            "title": "Taken At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "taken_at",
+          "steam_last_update",
+          "ranks",
+          "games"
+        ],
+        "title": "ChartStatus",
+        "type": "object"
+      },
+      "CollectorStatus": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "interval_seconds": {
+            "title": "Interval Seconds",
+            "type": "integer"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          }
+        },
+        "required": [
+          "enabled",
+          "interval_seconds",
+          "last_run_at",
+          "last_success_at",
+          "last_error"
+        ],
+        "title": "CollectorStatus",
+        "type": "object"
+      },
+      "ErrorBody": {
+        "description": "503 (reason steam_error): Steam gave no usable answer; retry later.\n429: Steam is not called now; retry after retry_after seconds (also in Retry-After).\nsteam_throttled: paused after Steam throttled us; budget_spent: the key's daily budget\nis spent; queue_timeout: no free slot before the request's deadline.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "steam_error",
+              "steam_throttled",
+              "budget_spent",
+              "queue_timeout"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "retry_after": {
+            "title": "Retry After",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "detail",
+          "reason",
+          "retry_after"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "const": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Health",
+        "type": "object"
+      },
+      "KeyBudgetStatus": {
+        "properties": {
+          "daily_budget": {
+            "title": "Daily Budget",
+            "type": "integer"
+          },
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "used",
+          "daily_budget"
+        ],
+        "title": "KeyBudgetStatus",
+        "type": "object"
+      },
+      "LaneStatus": {
+        "properties": {
+          "calls_per_second": {
+            "title": "Calls Per Second",
+            "type": "number"
+          },
+          "granted": {
+            "title": "Granted",
+            "type": "integer"
+          },
+          "pause_length_seconds": {
+            "title": "Pause Length Seconds",
+            "type": "integer"
+          },
+          "paused_for_seconds": {
+            "title": "Paused For Seconds",
+            "type": "integer"
+          },
+          "queued": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Queued",
+            "type": "object"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WindowStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "calls_per_second",
+          "window",
+          "queued",
+          "granted",
+          "paused_for_seconds",
+          "pause_length_seconds"
+        ],
+        "title": "LaneStatus",
+        "type": "object"
+      },
+      "OutboxStatus": {
+        "properties": {
+          "delivered_since_start": {
+            "title": "Delivered Since Start",
+            "type": "integer"
+          },
+          "last_attempt_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attempt At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "oldest_created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Created At"
+          },
+          "state": {
+            "enum": [
+              "idle",
+              "sent",
+              "not_ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "waiting",
+          "oldest_created_at",
+          "state",
+          "last_attempt_at",
+          "last_error",
+          "delivered_since_start"
+        ],
+        "title": "OutboxStatus",
+        "type": "object"
+      },
+      "OwnedGame": {
+        "additionalProperties": true,
+        "properties": {
+          "appid": {
+            "title": "Appid",
+            "type": "integer"
+          },
+          "img_icon_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Img Icon Url"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "playtime_2weeks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playtime 2Weeks"
+          },
+          "playtime_forever": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playtime Forever"
+          },
+          "rtime_last_played": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rtime Last Played"
+          }
+        },
+        "required": [
+          "appid"
+        ],
+        "title": "OwnedGame",
+        "type": "object"
+      },
+      "OwnedGames": {
+        "properties": {
+          "games": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OwnedGame"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Games"
+          }
+        },
+        "required": [
+          "games"
+        ],
+        "title": "OwnedGames",
+        "type": "object"
+      },
+      "Player": {
+        "additionalProperties": true,
+        "properties": {
+          "avatarfull": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatarfull"
+          },
+          "communityvisibilitystate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Communityvisibilitystate"
+          },
+          "personaname": {
+            "title": "Personaname",
+            "type": "string"
+          },
+          "profileurl": {
+            "title": "Profileurl",
+            "type": "string"
+          },
+          "steamid": {
+            "title": "Steamid",
+            "type": "string"
+          },
+          "timecreated": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timecreated"
+          }
+        },
+        "required": [
+          "steamid",
+          "personaname",
+          "profileurl"
+        ],
+        "title": "Player",
+        "type": "object"
+      },
+      "PlayerSummary": {
+        "properties": {
+          "player": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Player"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "player"
+        ],
+        "title": "PlayerSummary",
+        "type": "object"
+      },
+      "Players": {
+        "properties": {
+          "players": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Players"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "players_api",
+                  "chart"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "players",
+          "source"
+        ],
+        "title": "Players",
+        "type": "object"
+      },
+      "Price": {
+        "properties": {
+          "discount_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Pct"
+          },
+          "final_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Cents"
+          },
+          "formatted": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formatted"
+          },
+          "initial_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial Cents"
+          }
+        },
+        "required": [
+          "final_cents",
+          "initial_cents",
+          "discount_pct",
+          "formatted"
+        ],
+        "title": "Price",
+        "type": "object"
+      },
+      "ResolvedVanity": {
+        "properties": {
+          "steam_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steam Id"
+          }
+        },
+        "required": [
+          "steam_id"
+        ],
+        "title": "ResolvedVanity",
+        "type": "object"
+      },
+      "SearchResult": {
+        "properties": {
+          "app_id": {
+            "title": "App Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app_id",
+          "name"
+        ],
+        "title": "SearchResult",
+        "type": "object"
+      },
+      "Status": {
+        "properties": {
+          "ban": {
+            "$ref": "#/components/schemas/BanStatus"
+          },
+          "chart": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChartStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "collector": {
+            "$ref": "#/components/schemas/CollectorStatus"
+          },
+          "key_budget": {
+            "$ref": "#/components/schemas/KeyBudgetStatus"
+          },
+          "lanes": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LaneStatus"
+            },
+            "title": "Lanes",
+            "type": "object"
+          },
+          "outbox": {
+            "$ref": "#/components/schemas/OutboxStatus"
+          }
+        },
+        "required": [
+          "lanes",
+          "ban",
+          "key_budget",
+          "chart",
+          "collector",
+          "outbox"
+        ],
+        "title": "Status",
+        "type": "object"
+      },
+      "StoreInfo": {
+        "properties": {
+          "developers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Developers",
+            "type": "array"
+          },
+          "genres": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genres"
+          },
+          "is_free": {
+            "title": "Is Free",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "review_count": {
+            "title": "Review Count",
+            "type": "integer"
+          },
+          "review_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Label"
+          },
+          "review_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Percent"
+          }
+        },
+        "required": [
+          "name",
+          "developers",
+          "genres",
+          "release_date",
+          "is_free",
+          "review_count",
+          "review_percent",
+          "review_label"
+        ],
+        "title": "StoreInfo",
+        "type": "object"
+      },
+      "TopGame": {
+        "properties": {
+          "app_id": {
+            "title": "App Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "players": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Players"
+          },
+          "positive_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Positive Percent"
+          }
+        },
+        "required": [
+          "app_id",
+          "name",
+          "players",
+          "positive_percent"
+        ],
+        "title": "TopGame",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "WindowStatus": {
+        "description": "A lane's cap on top of its pace: at most `limit` calls in any `seconds`.",
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit",
+          "seconds",
+          "calls"
+        ],
+        "title": "WindowStatus",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "The project's only client of Steam: one shared queue for the server's IP and the Steam key, and the scheduled collection. Internal, not routed by Caddy.",
+    "title": "steam-service",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Liveness, no Steam call"
+      }
+    },
+    "/v1/apps/{app_id}/players": {
+      "get": {
+        "operationId": "players_v1_apps__app_id__players_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647,
+              "title": "App Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Players"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam is not called now; retry after Retry-After seconds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam gave no usable answer; retry later"
+          }
+        },
+        "summary": "Players in game now: GetNumberOfCurrentPlayers, else Steam's chart",
+        "tags": [
+          "games-service"
+        ]
+      }
+    },
+    "/v1/apps/{app_id}/prices": {
+      "get": {
+        "operationId": "prices_v1_apps__app_id__prices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647,
+              "title": "App Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Comma-separated codes, e.g. USD,EUR; every currency of the table if omitted",
+            "in": "query",
+            "name": "currencies",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated codes, e.g. USD,EUR; every currency of the table if omitted",
+              "title": "Currencies"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/Price"
+                  },
+                  "title": "Response Prices V1 Apps  App Id  Prices Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam is not called now; retry after Retry-After seconds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam gave no usable answer; retry later"
+          }
+        },
+        "summary": "Prices by currency (bulk priority); a currency whose call failed is left out",
+        "tags": [
+          "games-service"
+        ]
+      }
+    },
+    "/v1/apps/{app_id}/store-info": {
+      "get": {
+        "operationId": "store_info_v1_apps__app_id__store_info_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647,
+              "title": "App Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/StoreInfo"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Store Info V1 Apps  App Id  Store Info Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam is not called now; retry after Retry-After seconds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam gave no usable answer; retry later"
+          }
+        },
+        "summary": "Store info from the US store; null if the store has no page for the app",
+        "tags": [
+          "games-service"
+        ]
+      }
+    },
+    "/v1/charts/top-by-players": {
+      "get": {
+        "operationId": "top_by_players_v1_charts_top_by_players_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TopGame"
+                  },
+                  "title": "Response Top By Players V1 Charts Top By Players Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam is not called now; retry after Retry-After seconds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam gave no usable answer; retry later"
+          }
+        },
+        "summary": "Steam's top 100 by players now, games with a US store page; the collector keeps it fresh",
+        "tags": [
+          "games-service"
+        ]
+      }
+    },
+    "/v1/search": {
+      "get": {
+        "operationId": "search_v1_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SearchResult"
+                  },
+                  "title": "Response Search V1 Search Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam is not called now; retry after Retry-After seconds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam gave no usable answer; retry later"
+          }
+        },
+        "summary": "Search",
+        "tags": [
+          "games-service"
+        ]
+      }
+    },
+    "/v1/status": {
+      "get": {
+        "operationId": "status_v1_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Queues, pauses, key budget, chart, collector, outbox"
+      }
+    },
+    "/v1/users/resolve": {
+      "get": {
+        "operationId": "resolve_vanity_v1_users_resolve_get",
+        "parameters": [
+          {
+            "description": "Custom profile URL name",
+            "in": "query",
+            "name": "vanity",
+            "required": true,
+            "schema": {
+              "description": "Custom profile URL name",
+              "minLength": 1,
+              "title": "Vanity",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedVanity"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam is not called now; retry after Retry-After seconds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam gave no usable answer; retry later"
+          }
+        },
+        "summary": "Resolve Vanity",
+        "tags": [
+          "backend"
+        ]
+      }
+    },
+    "/v1/users/{steam_id}/achievements/{app_id}": {
+      "get": {
+        "operationId": "achievements_v1_users__steam_id__achievements__app_id__get",
+        "parameters": [
+          {
+            "description": "SteamID64",
+            "in": "path",
+            "name": "steam_id",
+            "required": true,
+            "schema": {
+              "description": "SteamID64",
+              "exclusiveMinimum": 0,
+              "maximum": 9223372036854775807,
+              "title": "Steam Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647,
+              "title": "App Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Achievements"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam is not called now; retry after Retry-After seconds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam gave no usable answer; retry later"
+          }
+        },
+        "summary": "Achievement counts of one game (bulk priority: a refresh asks for many games)",
+        "tags": [
+          "backend"
+        ]
+      }
+    },
+    "/v1/users/{steam_id}/owned-games": {
+      "get": {
+        "operationId": "owned_games_v1_users__steam_id__owned_games_get",
+        "parameters": [
+          {
+            "description": "SteamID64",
+            "in": "path",
+            "name": "steam_id",
+            "required": true,
+            "schema": {
+              "description": "SteamID64",
+              "exclusiveMinimum": 0,
+              "maximum": 9223372036854775807,
+              "title": "Steam Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnedGames"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam is not called now; retry after Retry-After seconds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam gave no usable answer; retry later"
+          }
+        },
+        "summary": "Owned Games",
+        "tags": [
+          "backend"
+        ]
+      }
+    },
+    "/v1/users/{steam_id}/summary": {
+      "get": {
+        "operationId": "player_summary_v1_users__steam_id__summary_get",
+        "parameters": [
+          {
+            "description": "SteamID64",
+            "in": "path",
+            "name": "steam_id",
+            "required": true,
+            "schema": {
+              "description": "SteamID64",
+              "exclusiveMinimum": 0,
+              "maximum": 9223372036854775807,
+              "title": "Steam Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam is not called now; retry after Retry-After seconds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Steam gave no usable answer; retry later"
+          }
+        },
+        "summary": "Player Summary",
+        "tags": [
+          "backend"
+        ]
+      }
+    }
+  }
+}
